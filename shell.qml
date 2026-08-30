@@ -41,20 +41,15 @@ Scope {
         }
     }
 
-
-    // ==================================================
-    // BATTERY OVERLAY
-    // ==================================================
-
-    // Variants {
-    //    model: Quickshell.screens
-
-    //    BatteryOverlay {
-    //        modelData: modelData
-
-    //        batteryStr: root.batteryStr
-    //    }
-    //}
+    // ================================================== 
+    // APPLICATION DOCK 
+    // ================================================== 
+    Variants { 
+        model: Quickshell.screens 
+        DockWindow { 
+            modelData: modelData 
+            } 
+    }
 
 
     // ==================================================
