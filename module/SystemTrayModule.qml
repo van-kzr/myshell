@@ -8,12 +8,14 @@ Rectangle {
     width: trayRow.implicitWidth
     height: parent.height
     color: "transparent"
+    property real topPanelHeight: 35
 
     property int trayIconSize: 20
     property int trayItemSize: 28
     property int traySpacing: 6
     property var currentPopup: null
     property var childPopup: null
+    property var parentWindow
 
     Row {
         id: trayRow
@@ -62,24 +64,24 @@ Rectangle {
         }
     }
 
-    // === Fungsi menampilkan popup utama ===
     function showPopup(rect, trayItem) {
-        if (currentPopup) {
-            currentPopup.destroy()
-            currentPopup = null
-        }
 
-        const popupWidth = 250
-        const popupX = rect.x + (rect.width / 2) - (popupWidth / 2)
+    if (currentPopup) {
+        currentPopup.destroy()
+        currentPopup = null
+    }
 
-        currentPopup = popupComponent.createObject(null, {
+    currentPopup =
+        popupComponent.createObject(null, {
             trayItem: trayItem,
-            x: popupX
+            anchorX: rect.x,
+            anchorWidth: rect.width
         })
 
-        if (currentPopup)
-            currentPopup.visible = true
+    if (currentPopup) {
+        currentPopup.visible = true
     }
+}
    
 
     // === Fungsi untuk membuka submenu di samping ===
@@ -108,127 +110,257 @@ Rectangle {
     Component {
         id: popupComponent
         PopupWindow {
-            id: mainPopup
-            property var trayItem
-            property int itemHeight: 30
-            property int menuPadding: 12
-            property int validCount: 0
-            color: "#222"
-            visible: false
-            property var x
 
-            anchor.window: toplevel
-            anchor.rect.x: x
-            anchor.rect.y: parentWindow.height
-            implicitWidth: 250
+        id: mainPopup
 
-            QsMenuOpener {
-                id: opener
-                menu: mainPopup.trayItem ? mainPopup.trayItem.menu : null
-                onChildrenChanged: {
-                    const items = opener.children.values
-                    const count = items.filter(child => {
-                        const text = child.text ? child.text.trim() : ""
-                        const label = child.label ? child.label.trim() : ""
-                        return text.length > 0 || label.length > 0
+        property var trayItem
+
+        property real anchorX: 0
+        property real anchorWidth: 0
+
+        property int itemHeight: 30
+        property int menuPadding: 12
+        property int validCount: 0
+
+
+        visible: false
+
+        color: "transparent"
+
+
+        // ==================================================
+        // SIZE
+        // ==================================================
+
+        implicitWidth: 250
+
+        implicitHeight:
+            validCount > 0
+                ? validCount *
+                  (itemHeight + 4)
+                  + 4
+                  + menuPadding
+                : 10
+
+
+        // ==================================================
+        // ANCHOR
+        // ==================================================
+
+        anchor.window:
+            systemTrayModule.parentWindow
+
+        anchor.rect.x:
+            anchorX +
+            (anchorWidth / 2) -
+            (implicitWidth / 2)
+
+        anchor.rect.y:
+    systemTrayModule.topPanelHeight
+
+
+        // ==================================================
+        // MENU
+        // ==================================================
+
+        QsMenuOpener {
+
+            id: opener
+
+            menu:
+                mainPopup.trayItem
+                    ? mainPopup.trayItem.menu
+                    : null
+
+            onChildrenChanged: {
+
+                const items =
+                    opener.children.values
+
+                const count =
+                    items.filter(child => {
+
+                        const text =
+                            child.text
+                                ? child.text.trim()
+                                : ""
+
+                        const label =
+                            child.label
+                                ? child.label.trim()
+                                : ""
+
+                        return (
+                            text.length > 0 ||
+                            label.length > 0
+                        )
+
                     }).length
-                    mainPopup.validCount = count
-                }
+
+                mainPopup.validCount = count
             }
+        }
 
-            implicitHeight: validCount > 0 ? validCount * (mainPopup.itemHeight + 4) + 4 + mainPopup.menuPadding : 10
 
-            Rectangle {
-                id: mainmenu
+        Rectangle {
+
+            id: mainmenu
+
+            anchors.fill: parent
+
+            radius: 6
+
+            color: "#2b2b2b"
+
+            border.color: "#555"
+
+            border.width: 1
+
+
+            Column {
+
                 anchors.fill: parent
-                width: parent.width
-                radius: 6
-                color: "#2b2b2b"
-                border.color: "#555"
-                border.width: 1
 
-                MouseArea { 
-                    anchors.fill: parent 
-                    z: 99 
-                    acceptedButtons: Qt.RightButton 
-                    onClicked: (mouse) => {
-                        if (systemTrayModule.currentPopup && mouse.button === Qt.RightButton) systemTrayModule.currentPopup.visible = false 
-                        if (systemTrayModule.childPopup && mouse.button === Qt.RightButton) systemTrayModule.childPopup.visible = false
-                    } 
-                }
+                anchors.margins:
+                    mainPopup.menuPadding
 
-                Column {
-                    id: menuColumn
-                    anchors.fill: parent
-                    anchors.margins: menuPadding
-                    spacing: 4
+                spacing: 4
 
-                    Repeater {
-                        model: opener.children
-                        delegate: Rectangle {
-                            id: menuItem
-                            width: parent.width
-                            height: mainPopup.itemHeight
-                            radius: 4
-                            color: mouse.containsMouse ? "#3c3c3c" : "transparent"
-                            visible: (modelData.text && modelData.text.trim().length > 0) ? true : (modelData.label && modelData.label.trim().length > 0) ? true : false
 
-                            Row {
-                                anchors.fill: parent
-                                anchors.margins: 6
-                                spacing: 8
+                Repeater {
 
-                                Image {
-                                    width: 16
-                                    height: 16
-                                    source: modelData.icon || ""
-                                    visible: !!modelData.icon
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                    model: opener.children
 
-                                Text {
-                                    text: modelData.text || modelData.label || "no label"
-                                    color: modelData.enabled !== false ? "white" : "#888"
-                                    font.pixelSize: 10
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                    delegate: Rectangle {
 
-                                Text {
-                                    visible: modelData.hasChildren
-                                    text: "▶"
-                                    color: "white"
-                                }
+                        id: menuItem
+
+                        width: parent.width
+
+                        height:
+                            mainPopup.itemHeight
+
+                        radius: 4
+
+                        color:
+                            mouse.containsMouse
+                                ? "#3c3c3c"
+                                : "transparent"
+
+
+                        visible:
+                            (
+                                modelData.text &&
+                                modelData.text.trim().length > 0
+                            )
+                            ||
+                            (
+                                modelData.label &&
+                                modelData.label.trim().length > 0
+                            )
+
+
+                        Row {
+
+                            anchors.fill: parent
+
+                            anchors.margins: 6
+
+                            spacing: 8
+
+
+                            Image {
+
+                                width: 16
+
+                                height: 16
+
+                                source:
+                                    modelData.icon || ""
+
+                                visible:
+                                    !!modelData.icon
+
+                                anchors.verticalCenter:
+                                    parent.verticalCenter
                             }
 
-                            MouseArea {
-                                id: mouse
-                                anchors.fill: parent
-                                hoverEnabled: true
 
-                                onClicked: {
-                                    if (modelData.hasChildren) {
-                                        systemTrayModule.openSubMenu(modelData, mainmenu)
-                                    } else {
-                                        if (typeof modelData.activate === "function") modelData.activate()
-                                        else if (typeof modelData.triggered === "function") modelData.triggered()
-                                        mainPopup.visible = false
-                                        if (systemTrayModule.childPopup && mouse.button === Qt.RightButton) systemTrayModule.childPopup.visible = false
+                            Text {
+
+                                text:
+                                    modelData.text ||
+                                    modelData.label ||
+                                    "no label"
+
+                                color:
+                                    modelData.enabled !== false
+                                        ? "white"
+                                        : "#888"
+
+                                font.pixelSize: 10
+
+                                anchors.verticalCenter:
+                                    parent.verticalCenter
+                            }
+
+
+                            Text {
+
+                                visible:
+                                    modelData.hasChildren
+
+                                text: "▶"
+
+                                color: "white"
+
+                                anchors.verticalCenter:
+                                    parent.verticalCenter
+                            }
+                        }
+
+
+                        MouseArea {
+
+                            id: mouse
+
+                            anchors.fill: parent
+
+                            hoverEnabled: true
+
+                            onClicked: {
+
+                                if (modelData.hasChildren) {
+
+                                    systemTrayModule.openSubMenu(
+                                        modelData,
+                                        mainmenu
+                                    )
+
+                                } else {
+
+                                    if (
+                                        typeof modelData.activate ===
+                                        "function"
+                                    ) {
+                                        modelData.activate()
+
+                                    } else if (
+                                        typeof modelData.triggered ===
+                                        "function"
+                                    ) {
+                                        modelData.triggered()
                                     }
+
+                                    mainPopup.visible = false
                                 }
                             }
                         }
                     }
-
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: opener.children.length === 0 ? "Menu kosong" : ""
-                        color: "#777"
-                        font.pixelSize: 12
-                        visible: opener.children.length === 0
-                    }
                 }
             }
         }
+    }
     }
 
     // === Komponen Submenu (Popup di samping) ===

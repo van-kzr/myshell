@@ -33,6 +33,14 @@ Scope {
         }
     }
 
+    Variants {
+        model: Quickshell.screens
+
+        DigitalClockWindow {
+            modelData: modelData
+        }
+    }
+
 
     // ==================================================
     // BATTERY OVERLAY
@@ -101,7 +109,7 @@ Scope {
     Process {
         id: stateProc
 
-        running: false
+        running: true
 
         command: [
             "cat",
