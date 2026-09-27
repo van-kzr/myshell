@@ -98,14 +98,14 @@ Item {
 
                         anchors.centerIn: parent
 
-                        width: parent.height + 10
+                        width: parent.height
                         height: parent.height
 
-                        radius: 8
+                        radius: 5
 
                         color: "#000000"
 
-                        opacity: 0.70
+                        opacity: 0.30
                     }
 
 
@@ -118,12 +118,12 @@ Item {
                         anchors.centerIn: parent
 
                         width:
-                            root.itemWidth + 10
+                            root.itemWidth + 0
 
                         height:
                             root.itemWidth
 
-                        radius: 6
+                        radius: 5
 
                         color: "#ffffff"
 

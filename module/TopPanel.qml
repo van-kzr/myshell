@@ -121,6 +121,11 @@ Item {
                 }
 
 
+                PowerModule {
+                    
+                }
+
+
                 AudioModule {}
 
                 BatteryModule {}
