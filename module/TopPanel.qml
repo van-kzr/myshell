@@ -128,6 +128,8 @@ Item {
 
                 AudioModule {}
 
+                BrightnessModule {}
+
                 BatteryModule {}
             }
         }

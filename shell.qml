@@ -44,11 +44,13 @@ Scope {
     // ================================================== 
     // APPLICATION DOCK 
     // ================================================== 
-    Variants { 
-        model: Quickshell.screens 
-        DockWindow { 
-            modelData: modelData 
-            } 
+
+    Variants {
+        model: Quickshell.screens
+
+        DockWindow {
+            modelData: modelData
+        }
     }
 
 
