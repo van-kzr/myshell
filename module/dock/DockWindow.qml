@@ -5,24 +5,54 @@ import QtQuick
 PanelWindow {
     id: root
 
+    required property var dockConfig
     required property var modelData
 
     // ==================================================
     // PROPERTIES
     // ==================================================
 
-    property int panelHeight: 35
-    property int iconSize: 24
-    property int itemWidth: 35
-    property int spacing: 3
-    property int horizontalPadding: 8
-    property int radius: 8
+        // Dock appearance configuration
+    property var appearance: {
+        return root.dockConfig && root.dockConfig.appearance
+            ? root.dockConfig.appearance
+            : ({})
+    }
+
+    property int panelHeight:
+        appearance.panelHeight !== undefined
+        ? Number(appearance.panelHeight) : 35
+
+    property int iconSize:
+        appearance.iconSize !== undefined
+        ? Number(appearance.iconSize) : 24
+
+    property int itemWidth:
+        appearance.itemWidth !== undefined
+        ? Number(appearance.itemWidth) : 35
+
+    property int spacing:
+        appearance.spacing !== undefined
+        ? Number(appearance.spacing) : 3
+
+    property int horizontalPadding:
+        appearance.horizontalPadding !== undefined
+        ? Number(appearance.horizontalPadding) : 8
+
+    property int radius:
+        appearance.radius !== undefined
+        ? Number(appearance.radius) : 8
+
+    property real iconHoverScale:
+        appearance.iconHoverScale !== undefined
+        ? Number(appearance.iconHoverScale) : 1.35
+
+    property int hoverAnimationDuration:
+        appearance.hoverAnimationDuration !== undefined
+        ? Number(appearance.hoverAnimationDuration) : 180
 
     property int tooltipHeight: 26
     property int tooltipGap: 6
-
-    property real iconHoverScale: 1.35
-    property int hoverAnimationDuration: 180
 
     property var hoveredApp: null
     property real hoveredX: 0
@@ -32,15 +62,49 @@ PanelWindow {
     readonly property int applicationCount:
         DesktopEntries.applications.values.length
 
-    property var sortedApplications: {
-        var apps = DesktopEntries.applications.values.slice()
-        apps.sort(function(a, b) {
-            return a.name.localeCompare(b.name, undefined, {
-                sensitivity: "base"
-            })
-        })
-        return apps
+    Component.onCompleted: {
+
+    console.info("========== DOCK APPLICATIONS ==========")
+
+    for (var i = 0;
+         i < DesktopEntries.applications.values.length;
+         i++) {
+
+        var app = DesktopEntries.applications.values[i]
+
+        console.info(
+            "ID:", app.id,
+            "| Name:", app.name
+        )
     }
+
+    console.info("=======================================")
+}
+
+readonly property var dockApplications: {
+    if (!root.dockConfig)
+        return []
+
+    var configuredIds = root.dockConfig.applicationIds
+    var availableApps = DesktopEntries.applications.values
+    var result = []
+
+    for (var i = 0; i < configuredIds.length; i++) {
+        var appId = configuredIds[i]
+
+        for (var j = 0; j < availableApps.length; j++) {
+            var app = availableApps[j]
+
+            if (app.id === appId) {
+                result.push(app)
+                break
+            }
+        }
+    }
+
+    return result
+}
+
 
     // ==================================================
     // PANEL WINDOW
@@ -124,7 +188,7 @@ PanelWindow {
                 // ==================================================
 
                 Repeater {
-                    model: root.sortedApplications
+                    model: root.dockApplications
 
                     delegate: Item {
                         id: appItem

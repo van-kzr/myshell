@@ -10,6 +10,8 @@ PanelWindow {
     property string batteryStr: ""
     property string barState: "autoHide"
 
+    property var dockManager
+
     property int panelHeight: 35
     property int screenHeight: 1080
 
@@ -64,6 +66,8 @@ PanelWindow {
         parentWindow: root
 
         barState: root.barState
+
+        dockManager: root.dockManager
     }
 
     // ==================================================

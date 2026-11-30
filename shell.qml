@@ -3,9 +3,20 @@ import Quickshell.Io
 import QtQuick
 
 import "module"
+import "module/dock"
+import "services"
 
 Scope {
     id: root
+
+    DockConfig {
+        id: dockConfigService
+    }
+
+    DockManager {
+        id: dockManagerWindow
+        dockConfig: dockConfigService
+    }
 
     // ======================
     // GLOBAL DATA
@@ -30,6 +41,8 @@ Scope {
             timeStr: root.timeStr
             batteryStr: root.batteryStr
             barState: root.barState
+
+             dockManager: dockManagerWindow
         }
     }
 
@@ -45,13 +58,14 @@ Scope {
     // APPLICATION DOCK 
     // ================================================== 
 
-    Variants {
-        model: Quickshell.screens
+Variants {
+    model: Quickshell.screens
 
-        DockWindow {
-            modelData: modelData
-        }
+    DockWindow {
+        modelData: modelData
+        dockConfig: dockConfigService
     }
+}
 
 
     // ==================================================
@@ -103,63 +117,35 @@ Scope {
     // BAR STATE
     // ==================================================
 
-    Process {
-        id: stateProc
+    // ==========================================
+// AUTO HIDE - NIRI WORKSPACE MONITOR
+// ==========================================
 
-        running: true
+Process {
+    id: autoHideProc
 
-        command: [
-            "cat",
-            "/home/vankzr/.cache/quickshell_bar_state"
-        ]
+    command: [
+        "/bin/bash",
+        Quickshell.shellDir + "/autohide.sh"
+    ]
 
-        stdout: StdioCollector {
+    running: true
 
-            onStreamFinished: {
+    stdout: SplitParser {
+        onRead: data => {
+            var val = data.trim()
 
-                var val = text.trim()
-
-
-                // ----------------------
-                // AUTO HIDE
-                // ----------------------
-
-                if (val === "state1") {
-
-                    root.barState = "autoHide"
-
-                }
-
-
-                // ----------------------
-                // ALWAYS ON
-                // ----------------------
-
-                else if (val === "state2") {
-
-                    root.barState = "alwaysOn"
-
-                }
+            if (val === "state1") {
+                root.barState = "autoHide"
+                console.info("[AutoHide] Workspace kosong - auto-hide")
+            }
+            else if (val === "state2") {
+                root.barState = "alwaysOn"
+                console.info("[AutoHide] Ada window - panel selalu tampil")
             }
         }
     }
-
-
-    // ==================================================
-    // STATE TIMER
-    // ==================================================
-
-    Timer {
-        interval: 500
-
-        running: true
-        repeat: true
-
-        onTriggered: {
-            stateProc.running = true
-        }
-    }
-
+}
 
     // ==================================================
     // TIME + BATTERY TIMER

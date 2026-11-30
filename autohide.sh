@@ -1,57 +1,61 @@
+
 #!/bin/bash
 
-STATE_FILE="$HOME/.cache/quickshell_bar_state"
+# ==========================================
+# QUICKSHELL AUTO HIDE - NIRI MONITOR
+# ==========================================
 
-mkdir -p "$(dirname "$STATE_FILE")"
+set -u
 
-# Default saat login: auto-hide
-echo "state1" > "$STATE_FILE"
+LAST_STATE=""
 
-echo "📡 Memantau Niri untuk auto-hide Quickshell..."
-echo "Tekan Ctrl+C untuk berhenti."
-echo
+get_state() {
+    local workspace_id
+    local window_count
 
-prev_state=""
-
-niri msg --json event-stream 2>/dev/null |
-while read -r event; do
-
-    ws=$(
+    workspace_id=$(
         niri msg --json workspaces 2>/dev/null |
-        jq -r '.[] | select(.is_focused) | .id'
+        jq -r '.[] | select(.is_focused) | .id' |
+        head -n 1
     )
 
-    [ -z "$ws" ] && continue
-
-    count=$(
-        niri msg --json windows 2>/dev/null |
-        jq "[.[] | select(.workspace_id == $ws)] | length"
-    )
-
-    overview_open=$(
-        niri msg --json overview-state 2>/dev/null |
-        jq -r '.is_open'
-    )
-
-    state="${ws}:${count}:${overview_open}"
-
-    if [ "$state" != "$prev_state" ]; then
-
-        if [ "$overview_open" = "false" ] &&
-           [ "$count" -gt 0 ]; then
-
-            echo "state2" > "$STATE_FILE"
-
-            echo "📶 Bar selalu tampil"
-
-        else
-
-            echo "state1" > "$STATE_FILE"
-
-            echo "🕶️ Bar auto-hide"
-
-        fi
-
-        prev_state="$state"
+    # Tidak ada workspace aktif
+    if [[ -z "$workspace_id" ]]; then
+        echo "state1"
+        return
     fi
+
+    window_count=$(
+        niri msg --json windows 2>/dev/null |
+        jq --argjson ws "$workspace_id" \
+        '[.[] | select(.workspace_id == $ws)] | length'
+    )
+
+    # Minimal satu window pada workspace aktif
+    if [[ "$window_count" =~ ^[0-9]+$ ]] &&
+       (( window_count > 0 )); then
+        echo "state2"
+    else
+        echo "state1"
+    fi
+}
+
+update_state() {
+    local current_state
+
+    current_state=$(get_state)
+
+    if [[ "$current_state" != "$LAST_STATE" ]]; then
+        printf '%s\n' "$current_state"
+        LAST_STATE="$current_state"
+    fi
+}
+
+# Initial state
+update_state
+
+# Monitor Niri events
+niri msg --json event-stream 2>/dev/null |
+while IFS= read -r event; do
+    update_state
 done

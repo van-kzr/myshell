@@ -1,4 +1,6 @@
+
 import QtQuick
+import QtQuick.Controls
 
 Item {
     id: panel
@@ -6,184 +8,256 @@ Item {
     property string timeStr: ""
     property string barState: "autoHide"
     property var parentWindow
+    property var dockManager
 
-    // State awal harus hidden
-    property bool panelVisible: false
+    // Status pointer
+    property bool pointerHovered: false
 
+    // Panel tampil jika alwaysOn atau pointer berada di area panel
+    readonly property bool panelVisible:
+        barState === "alwaysOn" || pointerHovered
 
-    // ==================================================
-    // PANEL
-    // ==================================================
+    // ==========================================
+    // PANEL BACKGROUND
+    // ==========================================
 
     Rectangle {
         id: barRect
 
         anchors.fill: parent
-
         color: "#272727"
-
-
-        // ==================================================
-        // SLIDE
-        // ==================================================
 
         transform: Translate {
             id: slideTransform
 
-            y: panel.panelVisible
-                ? 0
-                : -barRect.height
+            y: panel.panelVisible ? 0 : -barRect.height
 
             Behavior on y {
-
                 NumberAnimation {
-                    duration: 100
-
-                    easing.type:
-                        Easing.InOutQuad
+                    duration: 180
+                    easing.type: Easing.InOutCubic
                 }
             }
         }
 
+        // ==========================================
+        // LEFT CONTAINER - SYSTEM INFO
+        // ==========================================
 
-        // ==================================================
-        // TIME
-        // ==================================================
+        Rectangle {
+            id: leftContainer
+
+            width: systemInfo.implicitWidth +
+                audioVisualizer.width + 15
+
+            height: parent.height
+            color: "transparent"
+
+            anchors {
+                left: parent.left
+                leftMargin: 15
+                verticalCenter: parent.verticalCenter
+            }
+
+            Row {
+                anchors {
+                    left: parent.left
+                    verticalCenter: parent.verticalCenter
+                }
+
+                spacing: 15
+
+                SystemStatsModule {
+                    id: systemInfo
+                }
+
+                AppListModule {
+                    id: appList
+
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                AudioVisualizer {
+                    id: audioVisualizer
+
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    barCount: 16
+                    barWidth: 3
+                    barSpacing: 3
+
+                    gradientBottom: "#80CBC4"
+                    gradientMiddle: "#4FC3F7"
+                    gradientTop: "#BA68C8"
+                }
+            }
+        }
+
+        // ==========================================
+        // CLOCK
+        // ==========================================
 
         Text {
             anchors.centerIn: parent
-
             color: "#e9e9e9"
-
             font.pixelSize: 14
-
             text: panel.timeStr
-
             layer.enabled: true
         }
 
-
-        // ==================================================
+        // ==========================================
         // RIGHT CONTAINER
-        // ==================================================
+        // ==========================================
 
         Rectangle {
             id: rightContainer
 
             width: 100
-
             height: parent.height
-
             color: "transparent"
-
 
             anchors {
                 right: parent.right
-
                 rightMargin: 15
-
-                verticalCenter:
-                    parent.verticalCenter
+                verticalCenter: parent.verticalCenter
             }
 
-
             Row {
-
                 anchors {
                     right: parent.right
-
-                    verticalCenter:
-                        parent.verticalCenter
+                    verticalCenter: parent.verticalCenter
                 }
 
                 spacing: 10
+                height: parent.height * 0.9
 
-                height:
-                    parent.height * 0.9
+                // ==========================================
+                // DOCK MANAGER BUTTON
+                // ==========================================
 
+                Rectangle {
+                    id: dockManagerButton
+
+                    width: 28
+                    height: 28
+                    radius: 6
+
+                    color: buttonMouseArea.containsMouse
+                        ? "#454545"
+                        : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "▦"
+                        color: "#e9e9e9"
+                        font.pixelSize: 20
+                    }
+
+                    MouseArea {
+                        id: buttonMouseArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: {
+                            if (panel.dockManager) {
+                                panel.dockManager.visible = true
+                                panel.dockManager.raise()
+                            }
+                        }
+                    }
+
+                    ToolTip.visible: buttonMouseArea.containsMouse
+                    ToolTip.text: "Dock Manager"
+                    ToolTip.delay: 500
+                }
+
+                // ==========================================
+                // WALLPAPER
+                // ==========================================
 
                 WallpaperModule {
                     parentWindow: panel.parentWindow
                     topPanelHeight: panel.height
                 }
 
-
-                SystemStatsModule {}
+                // ==========================================
+                // SYSTEM MODULES
+                // ==========================================
 
                 SystemTrayModule {
                     parentWindow: panel.parentWindow
                 }
-
 
                 WifiModule {
                     parentWindow: panel.parentWindow
                     topPanelHeight: panel.height
                 }
 
-
-                PowerModule {
-                    
-                }
-
-
+                PowerModule {}
                 AudioModule {}
-
                 BrightnessModule {}
-
                 BatteryModule {}
             }
         }
     }
 
-
-    // ==================================================
-    // HOVER
-    // ==================================================
+    // ==========================================
+    // HOVER DETECTION
+    // ==========================================
 
     HoverHandler {
+        id: hoverHandler
 
-        enabled:
-            panel.barState === "autoHide"
-
+        enabled: panel.barState === "autoHide"
 
         onHoveredChanged: {
-
             if (hovered) {
-
-                panel.panelVisible = true
-
+                hideTimer.stop()
+                panel.pointerHovered = true
             } else {
-
-                panel.panelVisible = false
+                hideTimer.restart()
             }
         }
     }
 
+    // ==========================================
+    // DELAYED HIDE TIMER
+    // ==========================================
 
-    // ==================================================
-    // BAR STATE
-    // ==================================================
+    Timer {
+        id: hideTimer
 
-    onBarStateChanged: {
+        interval: 400
+        repeat: false
 
-        if (panel.barState === "alwaysOn") {
-
-            panel.panelVisible = true
-
-        } else {
-
-            panel.panelVisible = false
+        onTriggered: {
+            if (!hoverHandler.hovered &&
+                panel.barState === "autoHide") {
+                panel.pointerHovered = false
+            }
         }
     }
 
+    // ==========================================
+    // BAR STATE CHANGES
+    // ==========================================
 
-    // ==================================================
-    // INITIAL STATE
-    // ==================================================
+    onBarStateChanged: {
+        if (barState === "alwaysOn") {
+            hideTimer.stop()
+            pointerHovered = false
+        } else {
+            pointerHovered = hoverHandler.hovered
+
+            if (pointerHovered) {
+                hideTimer.stop()
+            }
+        }
+    }
 
     Component.onCompleted: {
-
-        panel.panelVisible =
-            panel.barState === "alwaysOn"
+        pointerHovered = hoverHandler.hovered
     }
 }

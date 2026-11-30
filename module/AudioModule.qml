@@ -1,3 +1,4 @@
+
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -5,89 +6,226 @@ import Quickshell.Io
 
 Rectangle {
     id: audioModule
+
     color: "transparent"
+
     anchors.verticalCenter: parent.verticalCenter
-    // border.width: 2
-    // border.color: "#00ff00"
+
+    // ==========================================
+    // PROPERTIES
+    // ==========================================
 
     property int volume: 0
     property bool muted: false
+    property bool expanded: false
+
     property string icon: "󰕾"
-    property string deviceType: "default" // headphone, bluetooth, dsb
 
     width: volumeText.implicitWidth + 10
     height: parent ? parent.height * 0.8 : 25
 
-    // 🔁 Update volume tiap 2 detik
-    Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        onTriggered: volumeProc.running = true
-    }
+    // ==========================================
+    // READ VOLUME
+    // ==========================================
 
-    // 📡 Ambil volume dari pactl (PulseAudio)
     Process {
         id: volumeProc
-        command: ["bash", "-c",
-            "pactl get-sink-volume @DEFAULT_SINK@; pactl get-sink-mute @DEFAULT_SINK@; pactl info | grep 'Default Sink'"
+
+        command: [
+            "wpctl",
+            "get-volume",
+            "@DEFAULT_AUDIO_SINK@"
         ]
+
         stdout: StdioCollector {
             onStreamFinished: {
-                var lines = text.trim().split('\n')
-                if (lines.length >= 3) {
-                    // Baris 1: Volume (misal "Volume: front-left: 65536 / 100% / 0.00 dB")
-                    var volMatch = lines[0].match(/([0-9]+)%/)
-                    if (volMatch) audioModule.volume = parseInt(volMatch[1])
+                var result = text.trim()
 
-                    // Baris 2: Mute status
-                    audioModule.muted = lines[1].includes("yes")
+                var volumeMatch = result.match(/Volume:\s*([0-9.]+)/)
 
-                    // Baris 3: Sink name untuk tipe device
-                    var sinkName = lines[2].toLowerCase()
-                    if (sinkName.includes("bluez")) audioModule.deviceType = "bluetooth"
-                    else if (sinkName.includes("headphone")) audioModule.deviceType = "headphone"
-                    else audioModule.deviceType = "default"
+                if (volumeMatch) {
+                    audioModule.volume = Math.round(
+                        parseFloat(volumeMatch[1]) * 100
+                    )
+                }
 
-                    // Pilih ikon berdasarkan kondisi
-                    if (audioModule.muted) {
-                        audioModule.icon = "󰖁"
-                    } else if (audioModule.deviceType === "bluetooth") {
-                        audioModule.icon = "󰂰"
-                    } else if (audioModule.deviceType === "headphone") {
-                        audioModule.icon = ""
-                    } else {
-                        var icons = ["", "", "󰕾", ""]
-                        var idx = Math.min(Math.floor(audioModule.volume / 33), 3)
-                        audioModule.icon = icons[idx]
-                    }
+                audioModule.muted = result.includes("[MUTED]")
+
+                // Update icon
+                if (audioModule.muted) {
+                    audioModule.icon = "󰖁"
+                } else if (audioModule.volume <= 0) {
+                    audioModule.icon = ""
+                } else if (audioModule.volume <= 35) {
+                    audioModule.icon = ""
+                } else if (audioModule.volume <= 70) {
+                    audioModule.icon = "󰕾"
+                } else {
+                    audioModule.icon = ""
                 }
             }
         }
     }
 
-    // 🎧 Tampilan teks
-    Text {
-        id: volumeText
-        anchors.centerIn: parent
-        color: audioModule.muted ? '#eb8f8f' : "#e9e9e9"
-        font.pixelSize: 13
-        text: `${audioModule.icon} ${audioModule.muted ? "" : audioModule.volume + "%"}`
+    // ==========================================
+    // VOLUME POLLING
+    // ==========================================
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+
+        onTriggered: {
+            if (!volumeSlider.pressed) {
+                volumeProc.running = true
+            }
+        }
     }
 
-    // 🖱️ Aksi klik dan scroll
+    // ==========================================
+    // SET VOLUME
+    // ==========================================
+
+    Process {
+        id: setVolumeProc
+
+        command: [
+            "wpctl",
+            "set-volume",
+            "@DEFAULT_AUDIO_SINK@",
+            Math.round(audioModule.volume) + "%"
+        ]
+    }
+
+    Timer {
+        id: applyTimer
+
+        interval: 100
+        repeat: false
+
+        onTriggered: {
+            setVolumeProc.running = true
+        }
+    }
+
+    // ==========================================
+    // INCREASE / DECREASE VOLUME
+    // ==========================================
+
+    Process {
+        id: incVolumeProc
+
+        command: [
+            "wpctl",
+            "set-volume",
+            "@DEFAULT_AUDIO_SINK@",
+            "5%+"
+        ]
+
+        onExited: {
+            volumeProc.running = true
+        }
+    }
+
+    Process {
+        id: decVolumeProc
+
+        command: [
+            "wpctl",
+            "set-volume",
+            "@DEFAULT_AUDIO_SINK@",
+            "5%-"
+        ]
+
+        onExited: {
+            volumeProc.running = true
+        }
+    }
+
+    // ==========================================
+    // MUTE / UNMUTE
+    // ==========================================
+
+    Process {
+        id: toggleMuteProc
+
+        command: [
+            "wpctl",
+            "set-mute",
+            "@DEFAULT_AUDIO_SINK@",
+            "toggle"
+        ]
+
+        onExited: {
+            volumeProc.running = true
+        }
+    }
+
+    // ==========================================
+    // PAVUCONTROL
+    // ==========================================
+
+    Process {
+        id: pavucontrolProc
+
+        command: [
+            "pavucontrol",
+            "-t",
+            "3"
+        ]
+    }
+
+    // ==========================================
+    // VOLUME TEXT
+    // ==========================================
+
+    Text {
+        id: volumeText
+
+        anchors.centerIn: parent
+
+        color: audioModule.muted
+            ? "#eb8f8f"
+            : "#e9e9e9"
+
+        font.pixelSize: 13
+
+        text: audioModule.icon + " " +
+              (audioModule.muted ? "" : audioModule.volume + "%")
+    }
+
+    // ==========================================
+    // MOUSE CONTROLS
+    // ==========================================
+
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+        acceptedButtons:
+            Qt.LeftButton |
+            Qt.RightButton |
+            Qt.MiddleButton
+
         hoverEnabled: true
+
+        cursorShape: Qt.PointingHandCursor
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.LeftButton) {
-                // Klik kiri → toggle mute
+                audioModule.expanded = !audioModule.expanded
+
+                if (audioModule.expanded) {
+                    volumeProc.running = true
+                }
+            }
+
+            else if (mouse.button === Qt.RightButton) {
+                pavucontrolProc.running = true
+            }
+
+            else if (mouse.button === Qt.MiddleButton) {
                 toggleMuteProc.running = true
-            } else if (mouse.button === Qt.RightButton) {
-                // Klik kanan → buka pavucontrol tab playback
-                Qt.openUrlExternally("pavucontrol -t 3")
             }
         }
 
@@ -100,8 +238,115 @@ Rectangle {
         }
     }
 
-    // 🔈 Perintah volume kontrol
-    Process { id: toggleMuteProc; command: ["bash", "-c", "pamixer --toggle-mute"] }
-    Process { id: incVolumeProc; command: ["bash", "-c", "pamixer --allow-boost --increase 5"] }
-    Process { id: decVolumeProc; command: ["bash", "-c", "pamixer --allow-boost --decrease 5"] }
+    // ==========================================
+    // VOLUME POPUP
+    // ==========================================
+
+    PopupWindow {
+        id: volumePopup
+
+        anchor.item: audioModule
+
+        anchor.edges: Edges.Bottom | Edges.Right
+        anchor.gravity: Edges.Bottom | Edges.Left
+
+        width: 190
+        height: 48
+
+        visible: audioModule.expanded
+
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+
+            radius: 8
+
+            color: "#353535"
+
+            border.width: 1
+            border.color: "#505050"
+
+            Slider {
+                id: volumeSlider
+
+                anchors {
+                    fill: parent
+                    leftMargin: 12
+                    rightMargin: 12
+                }
+
+                from: 0
+                to: 100
+                stepSize: 1
+
+                value: audioModule.volume
+
+                onMoved: {
+                    audioModule.volume = Math.round(value)
+                    applyTimer.restart()
+                }
+
+                onPressedChanged: {
+                    if (!pressed) {
+                        applyTimer.restart()
+                    }
+                }
+
+                background: Rectangle {
+                    x: volumeSlider.leftPadding
+
+                    y: volumeSlider.topPadding +
+                       volumeSlider.availableHeight / 2 -
+                       height / 2
+
+                    width: volumeSlider.availableWidth
+                    height: 4
+
+                    radius: 2
+
+                    color: "#606060"
+
+                    Rectangle {
+                        width: volumeSlider.visualPosition *
+                               parent.width
+
+                        height: parent.height
+
+                        radius: 2
+
+                        color: "#e9e9e9"
+                    }
+                }
+
+                handle: Rectangle {
+                    x: volumeSlider.leftPadding +
+                       volumeSlider.visualPosition *
+                       (volumeSlider.availableWidth - width)
+
+                    y: volumeSlider.topPadding +
+                       volumeSlider.availableHeight / 2 -
+                       height / 2
+
+                    width: 14
+                    height: 14
+
+                    radius: 7
+
+                    color: "#ffffff"
+
+                    border.width: 1
+                    border.color: "#cccccc"
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+
+    Component.onCompleted: {
+        volumeProc.running = true
+    }
 }

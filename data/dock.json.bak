@@ -1,0 +1,22 @@
+{
+    "appearance": {
+        "horizontalPadding": 7,
+        "hoverAnimationDuration": 180,
+        "iconHoverScale": 1.35,
+        "iconSize": 20,
+        "itemWidth": 31,
+        "panelHeight": 38,
+        "radius": 23,
+        "spacing": 9,
+        "undefined": 0.79439453125
+    },
+    "applicationIds": [
+        "com.obsproject.Studio",
+        "ai.storyteller.wordcraft",
+        "localsend",
+        "mpv",
+        "org.gnome.Nautilus",
+        "ai.storyteller.pdfcraft",
+        "yazi"
+    ]
+}
